@@ -1,0 +1,17 @@
+name: filmoteka
+
+services:
+  web:
+    build: .
+    image: filmoteka-web
+    container_name: filmoteka-app
+    ports:
+      - "3000:3000"
+    # ZAHTEV 2: env fajl, mreža, volumeni, čekanje na zdravu bazu
+
+  database:
+    image: postgres:17
+    container_name: filmoteka-baza
+    # ZAHTEV 2: env fajl, mreža, volumen za podatke, healthcheck
+
+# ZAHTEV 2: deklaracija mreže i volumena
