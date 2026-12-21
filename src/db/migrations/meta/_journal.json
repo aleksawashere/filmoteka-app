@@ -8,6 +8,13 @@
       "when": 1797532992282,
       "tag": "0000_overconfident_stick",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797534331144,
+      "tag": "0001_peaceful_shadow_king",
+      "breakpoints": true
     }
   ]
 }
