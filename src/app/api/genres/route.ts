@@ -1,11 +1,7 @@
 import { db } from "@/db";
 import { genres } from "@/db/schema";
+import { GenreDto } from "@/shared/types";
 import { NextResponse } from "next/server";
-
-export interface GenreDto {
-    id: string;
-    name: string;
-}
 
 // GET /api/genres – svi žanrovi, po imenu
 export async function GET() {
