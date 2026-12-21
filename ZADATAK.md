@@ -1,88 +1,52 @@
-# Filmoteka
+# Filmoteka – deo 3: dopuna autentifikacije
 
 **Ukupno:** 25 poena (5 zahteva × 5 poena) · **Vreme za rad:** 60 minuta
 
 ## Opis aplikacije
 
-Filmoteka je delimično gotova Next.js aplikacija sa PostgreSQL bazom, koja radi u Docker-u. Trenutno radi deo sa **žanrovima**: postoji tabela `genres` (sa migracijom i početnim podacima), ruta `GET /api/genres` i početna stranica, koja prikazuje žanrove i link ka stranici sa filmovima.
+Filmoteka iz drugog dela (dodavanje, odgledano, brisanje) sada ima i korisnike. Registracija i prijava su gotove: rute `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout` i `GET /api/auth/me`, stranice `/login` i `/register`. Posle prijave server postavlja kolačić `auth` sa JWT tokenom. U `src/lib/auth.ts` su `AUTH_COOKIE`, `verifyAuthToken(token)` i `getCurrentUser()`, koji vraća podatke iz tokena (`sub` = id korisnika, `name`, `email`) ili `null`.
 
-Vaš zadatak je da aplikaciji dodate **filmove**: da je pokrenete u Docker-u, napravite tabelu za filmove, rutu koja ih vraća i upisuje, i stranicu koja ih prikazuje.
+Vaš zadatak je da zaštitite dodavanje i brisanje filmova: film može da doda samo prijavljen korisnik, a obrisati ga može samo onaj ko ga je dodao.
 
 ## Projekat
 
-- Projekat je u folderu `filmoteka-app`. To je root aplikacije – sve komande se pokreću iz njega.
-- Mesta za dopunu su u fajlovima označena komentarom `ZAHTEV n`. Novi fajlovi se prave na putanjama navedenim u zahtevima.
-- Imena (projekat, image, kontejneri, baza) su već zadata u fajlovima i ne menjaju se.
-- Korisnik, lozinka i ime baze su u `env/database.env`, a adresa baze i adresa servera (`API_URL`) u `env/web.env`.
+- Projekat je u folderu `filmoteka-app` (grana `deo3`). Sve komande se pokreću iz njega.
+- Mesta za dopunu su označena komentarom `ZAHTEV n`.
+- U `package.json` su dodati paketi `bcrypt` i `jsonwebtoken`, pa se image pravi ponovo: `docker compose up -d --build`. Zatim se pokreću `docker compose exec web npm run db:migrate` i `docker compose exec web npm run db:seed`.
+- `JWT_SECRET` je u `env/web.env`.
 
 ## Zahtevi
 
-### Zahtev 1 – Dockerfile (5 poena)
+### Zahtev 1 – Šema i migracija (5 poena)
 
-Dopuniti `Dockerfile` (posle `WORKDIR /app`) tako da image sadrži sve pakete aplikacije i da kontejner pokreće razvojni server.
+U tabelu `movies` dodati kolonu `userId` (u bazi `user_id`), tipa `uuid`, koja je spoljni ključ ka tabeli `users`. Kolona **nije obavezna**, jer filmovi iz seed-a nemaju vlasnika. Primeniti migraciju. `GET /api/movies` uz svaki film vraća i `userId`, a tip `MovieDto` dobija polje `userId: string | null`.
 
-- U image se prvo kopiraju samo `package.json` i `package-lock.json` i instaliraju paketi, a tek zatim ostatak projekta – da se paketi ne instaliraju ponovo kada se promeni samo kod.
-- Dokumentovati da aplikacija radi na portu **3000**.
-- Kontejner pokreće npm skriptu `dev`. Komandu napisati u obliku niza.
+### Zahtev 2 – Dodavanje samo za prijavljene (5 poena)
 
-Image se pravi pod imenom `filmoteka-web`.
+`POST /api/movies` čita token iz kolačića `auth`. Ako kolačića nema ili token nije ispravan, odgovor je **401** sa `{ error: "Niste prijavljeni" }` – pre bilo kakve druge provere. Inače se film upisuje sa `userId` prijavljenog korisnika (`sub` iz tokena).
 
-### Zahtev 2 – compose.yaml (5 poena)
+### Zahtev 3 – Brisanje samo za vlasnika (5 poena)
 
-Dopuniti `compose.yaml` tako da se aplikacija i baza pokreću zajedno.
+`DELETE /api/movies/[id]`:
 
-- Servis `web` koristi promenljive iz `./env/web.env` i povezan je na mrežu `filmoteka-mreza`. Kod projekta se mapira u `/app`, a `/app/node_modules` i `/app/.next` ostaju iz image-a (anonimni volumeni). Servis se pokreće tek kada je baza **zdrava**, a ne samo pokrenuta.
-- Servis `database` koristi promenljive iz `./env/database.env` i povezan je na istu mrežu. Podaci se čuvaju u imenovanom volumenu `filmoteka-pgdata` (folder sa podacima Postgres-a je `/var/lib/postgresql/data`). Zdravlje baze se proverava alatom `pg_isready` za korisnika `student` i bazu `filmoteka` – na svakih 10 sekundi, sa vremenskim ograničenjem od 5 sekundi i najviše 5 pokušaja. Bazi se port ne otvara.
-- Na dnu fajla deklarisati mrežu sa eksplicitnim imenom `filmoteka-mreza` i volumen `filmoteka-pgdata`.
+- nije prijavljen → **401** `{ error: "Niste prijavljeni" }`
+- film ne postoji → **404** `{ error: "Film ne postoji" }`
+- film nije dodao prijavljeni korisnik → **403** `{ error: "Nije vaš film" }`
+- inače se film briše → **200** `{ id }`
 
-### Zahtev 3 – Šema i migracija (5 poena)
+### Zahtev 4 – Forma samo za prijavljene (5 poena)
 
-U `src/db/schema.ts` dodati tabelu `movies`. Svaki film pripada jednom žanru.
+Stranica `/filmovi` čita trenutnog korisnika pomoću `getCurrentUser()` i prosleđuje ga komponenti `MoviesClient` kao prop `user` (`{ id, name }` ili `null`). `MoviesClient` prikazuje formu za dodavanje samo prijavljenom korisniku. Neprijavljenom umesto forme prikazuje tekst **Prijavite se da biste dodali film.**, gde je „Prijavite se” link ka `/login`.
 
-| Polje u kodu | Kolona u bazi | Tip i pravila |
-|---|---|---|
-| `id` | `id` | uuid, primarni ključ, generiše se automatski |
-| `title` | `title` | tekst do 200 znakova, obavezan |
-| `year` | `year` | ceo broj, obavezan |
-| `genreId` | `genre_id` | uuid, spoljni ključ ka `genres.id`, obavezan |
-| `createdAt` | `created_at` | datum i vreme, podrazumevano trenutno vreme |
+### Zahtev 5 – Dugme Obriši samo za vlasnika (5 poena)
 
-Za novu tabelu generisati i primeniti migraciju. Migracija se pokreće **u kontejneru aplikacije**.
+`MovieCard` dobija prop `canDelete: boolean` i dugme **Obriši** prikazuje samo kada je `true`. `MoviesClient` prosleđuje `canDelete` koje je `true` samo za filmove prijavljenog korisnika (`m.userId === user.id`).
 
-### Zahtev 4 – Ruta na backend-u i frontend-u (5 poena)
-
-**Backend** – u `src/app/api/movies/route.ts`:
-
-- `GET /api/movies` vraća sve filmove kao JSON niz, sortiran po naslovu. Svaki element ima polja `id`, `title`, `year` i `genre`, gde je `genre` **ime** žanra.
-- `POST /api/movies` prima `{ title, year, genreId }` i upisuje nov film. Ako je naslov prazan, godina nije ceo broj ili žanr nije zadat, odgovor je **400**. Uspešan upis vraća **201** sa novim filmom.
-
-**Frontend** – stranica `/filmovi` (`src/app/filmovi/page.tsx`) učitava filmove sa `GET /api/movies` i prikazuje ih. Adresa servera se uzima iz promenljive `API_URL`, a podaci se ne keširaju.
-
-### Zahtev 5 – Komponenta i props (5 poena)
-
-Napraviti komponentu `MovieCard` (`src/components/MovieCard.tsx`) koja prima props `title`, `year` i `genre`. Komponenta prikazuje naslov filma i, ispod njega, red u obliku `<žanr> • <godina>` (npr. `Drama • 1994`).
-
-Stranica `/filmovi` prikazuje svaki film ovom komponentom.
-
-## Pokretanje i podaci za proveru
-
-- Aplikacija se pokreće Docker Compose-om iz root-a aplikacije. Posle prvog pokretanja u kontejneru aplikacije izvršiti npm skripte `db:migrate` i `db:seed` – one pripremaju postojeći deo (žanrove). Posle zahteva 3 skripta `db:migrate` se pokreće ponovo.
-- Posle zahteva 4 dodati bar dva filma:
+## Provera
 
 ```bash
-curl -X POST localhost:3000/api/movies -H "Content-Type: application/json" -d '{"title":"Matrix","year":1999,"genreId":"00000000-0000-0000-0000-000000000d03"}'
-curl -X POST localhost:3000/api/movies -H "Content-Type: application/json" -d '{"title":"Iskupljenje u Šošenku","year":1994,"genreId":"00000000-0000-0000-0000-000000000d01"}'
+curl -i -X POST localhost:3000/api/movies -H "Content-Type: application/json" -d '{"title":"X","year":2000,"genreId":"00000000-0000-0000-0000-000000000d01"}'   # 401
+curl -i -c ana.txt -X POST localhost:3000/api/auth/register -H "Content-Type: application/json" -d '{"name":"Ana","email":"ana@fon.rs","password":"ana123"}'   # 201 + kolačić
+curl -i -b ana.txt -X POST localhost:3000/api/movies -H "Content-Type: application/json" -d '{"title":"Inception","year":2010,"genreId":"00000000-0000-0000-0000-000000000d03"}'   # 201, userId = Ana
+curl -i -b ana.txt -X DELETE localhost:3000/api/movies/00000000-0000-0000-0000-000000000f01   # 403 (film iz seed-a)
 ```
-
-Id-jevi žanrova: Drama `…0d01`, Komedija `…0d02`, Naučna fantastika `…0d03`, Animirani `…0d04`.
-
-## Ocenjivanje
-
-U trenutku provere aplikacija mora da radi u Docker-u: oba kontejnera pokrenuta, baza zdrava. Provera se pokreće iz root-a aplikacije:
-
-```bash
-chmod +x provera.sh
-sudo ./provera.sh <username>
-```
-
-Skripta za svaki zahtev ispisuje ostvareni deo (`1.00 / 1.00` = svih 5 poena).

@@ -1,4 +1,4 @@
-import { GenreDto } from "@/app/api/genres/route";
+import { GenreDto } from "@/shared/types";
 import Link from "next/link";
 
 export default async function Home() {
