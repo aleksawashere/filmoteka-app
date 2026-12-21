@@ -1,17 +1,42 @@
-name: filmoteka
+name: pg20220043-filmoteka
 
 services:
   web:
     build: .
-    image: filmoteka-web
-    container_name: filmoteka-app
+    image: pg20220043-web
+    container_name: pg20220043-app
+    env_file:
+      - ./env/web.env
     ports:
       - "3000:3000"
-    # ZAHTEV 2: env fajl, mreža, volumeni, čekanje na zdravu bazu
+    networks:
+      - mreza
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      database:
+        condition: service_healthy
 
   database:
     image: postgres:17
-    container_name: filmoteka-baza
-    # ZAHTEV 2: env fajl, mreža, volumen za podatke, healthcheck
+    container_name: pg20220043-baza
+    env_file:
+      - ./env/database.env
+    networks:
+      - mreza
+    volumes:
+      - pg20220043-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U student -d filmoteka"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
-# ZAHTEV 2: deklaracija mreže i volumena
+networks:
+  mreza:
+    name: pg20220043-mreza
+
+volumes:
+  pg20220043-pgdata:

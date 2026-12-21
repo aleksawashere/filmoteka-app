@@ -1,88 +1,109 @@
-# Filmoteka
+# Simulacija P3 – Filmoteka: recenzije
 
-**Ukupno:** 25 poena (5 zahteva × 5 poena) · **Vreme za rad:** 60 minuta
+**Ukupno:** 25 poena – Docker **5**, Next.js **15**, Git **5** · **Vreme za rad:** 60 minuta
+
+U tekstu `<username>` zamenite svojim korisničkim imenom: dva slova i osam cifara, npr. `pg20220043`.
 
 ## Opis aplikacije
 
-Filmoteka je delimično gotova Next.js aplikacija sa PostgreSQL bazom, koja radi u Docker-u. Trenutno radi deo sa **žanrovima**: postoji tabela `genres` (sa migracijom i početnim podacima), ruta `GET /api/genres` i početna stranica, koja prikazuje žanrove i link ka stranici sa filmovima.
+Filmoteka je Next.js aplikacija sa PostgreSQL bazom. Već radi sledeće: žanrovi, filmovi (dodavanje, odgledano, brisanje), registracija i prijava (JWT u kolačiću `auth`, `src/lib/auth.ts` sa `getCurrentUser()`) i stranica `/filmovi`. Ruta `GET /api/movies/[id]` vraća jedan film, a tip `ReviewDto` već postoji u `src/shared/types.ts`.
 
-Vaš zadatak je da aplikaciji dodate **filmove**: da je pokrenete u Docker-u, napravite tabelu za filmove, rutu koja ih vraća i upisuje, i stranicu koja ih prikazuje.
+Vaš zadatak:
+- da aplikaciju pokrenete u Docker-u;
+- da dodate **recenzije filmova**: prijavljen korisnik ocenjuje film od 1 do 5 i ostavlja komentar;
+- da rad predate Git-om.
 
-## Projekat
+## Početak (Git)
 
-- Projekat je u folderu `filmoteka-app`. To je root aplikacije – sve komande se pokreću iz njega.
-- Mesta za dopunu su u fajlovima označena komentarom `ZAHTEV n`. Novi fajlovi se prave na putanjama navedenim u zahtevima.
-- Imena (projekat, image, kontejneri, baza) su već zadata u fajlovima i ne menjaju se.
-- Korisnik, lozinka i ime baze su u `env/database.env`, a adresa baze i adresa servera (`API_URL`) u `env/web.env`.
+1. Klonirajte repozitorijum, granu `simulacija`:
+   `git clone -b simulacija https://github.com/aleksawashere/filmoteka-app.git`
+2. Pre bilo kakve izmene napravite granu **`<username>-resenje`** i sve radite na njoj.
+3. Na svom GitHub nalogu napravite **prazan javni** repozitorijum **`simulacija-<username>`**.
 
 ## Zahtevi
 
-### Zahtev 1 – Dockerfile (5 poena)
+### Docker (5 poena)
 
-Dopuniti `Dockerfile` (posle `WORKDIR /app`) tako da image sadrži sve pakete aplikacije i da kontejner pokreće razvojni server.
+**Zahtev 1 – Dockerfile (1 poen).** Dopuniti `Dockerfile`: prvo se kopiraju `package.json` i `package-lock.json` i instaliraju paketi, a zatim ostatak projekta. Port 3000. Kontejner pokreće `npm run dev` (oblik niza).
 
-- U image se prvo kopiraju samo `package.json` i `package-lock.json` i instaliraju paketi, a tek zatim ostatak projekta – da se paketi ne instaliraju ponovo kada se promeni samo kod.
-- Dokumentovati da aplikacija radi na portu **3000**.
-- Kontejner pokreće npm skriptu `dev`. Komandu napisati u obliku niza.
+**Zahtev 2 – compose.yaml (3 poena).** Napisati `compose.yaml`:
 
-Image se pravi pod imenom `filmoteka-web`.
+- ime projekta: `<username>-filmoteka`.
+- servis **`web`**:
+  - image `<username>-web`, koji se pravi iz `Dockerfile`-a;
+  - kontejner `<username>-app`;
+  - promenljive iz `./env/web.env`;
+  - port 3000 → 3000;
+  - kod projekta mapiran u `/app`, a `/app/node_modules` i `/app/.next` ostaju iz image-a;
+  - pokreće se tek kada je baza **zdrava**.
+- servis **`database`**:
+  - `postgres:17`;
+  - kontejner `<username>-baza`;
+  - promenljive iz `./env/database.env`;
+  - podaci u imenovanom volumenu `<username>-pgdata` (`/var/lib/postgresql/data`);
+  - healthcheck sa `pg_isready -U student -d filmoteka`.
+- oba servisa su na mreži sa eksplicitnim imenom `<username>-mreza`.
 
-### Zahtev 2 – compose.yaml (5 poena)
+U `env/web.env`, u `DATABASE_URL`, adresu baze zameniti imenom kontejnera baze.
 
-Dopuniti `compose.yaml` tako da se aplikacija i baza pokreću zajedno.
+**Zahtev 3 – Pokretanje (1 poen).** Aplikacija je pokrenuta Docker Compose-om, migracije i seed su izvršeni (`npm run db:migrate`, `npm run db:seed` u kontejneru `web`). U trenutku provere oba kontejnera rade i `localhost:3000` odgovara.
 
-- Servis `web` koristi promenljive iz `./env/web.env` i povezan je na mrežu `filmoteka-mreza`. Kod projekta se mapira u `/app`, a `/app/node_modules` i `/app/.next` ostaju iz image-a (anonimni volumeni). Servis se pokreće tek kada je baza **zdrava**, a ne samo pokrenuta.
-- Servis `database` koristi promenljive iz `./env/database.env` i povezan je na istu mrežu. Podaci se čuvaju u imenovanom volumenu `filmoteka-pgdata` (folder sa podacima Postgres-a je `/var/lib/postgresql/data`). Zdravlje baze se proverava alatom `pg_isready` za korisnika `student` i bazu `filmoteka` – na svakih 10 sekundi, sa vremenskim ograničenjem od 5 sekundi i najviše 5 pokušaja. Bazi se port ne otvara.
-- Na dnu fajla deklarisati mrežu sa eksplicitnim imenom `filmoteka-mreza` i volumen `filmoteka-pgdata`.
+> Ako aplikacija nije pokrenuta u trenutku provere, zahtevi 4–8 se ne mogu proveriti i nose 0 poena.
 
-### Zahtev 3 – Šema i migracija (5 poena)
+### Next.js (15 poena)
 
-U `src/db/schema.ts` dodati tabelu `movies`. Svaki film pripada jednom žanru.
+**Zahtev 4 – Šema i migracija (3 poena).** U `src/db/schema.ts` dodati tabelu `reviews`:
 
-| Polje u kodu | Kolona u bazi | Tip i pravila |
-|---|---|---|
-| `id` | `id` | uuid, primarni ključ, generiše se automatski |
-| `title` | `title` | tekst do 200 znakova, obavezan |
-| `year` | `year` | ceo broj, obavezan |
-| `genreId` | `genre_id` | uuid, spoljni ključ ka `genres.id`, obavezan |
-| `createdAt` | `created_at` | datum i vreme, podrazumevano trenutno vreme |
+| Kolona | Tip i pravila |
+|---|---|
+| `id` | uuid, primarni ključ, generiše baza |
+| `movieId` (`movie_id`) | uuid, obavezan, spoljni ključ ka `movies` |
+| `userId` (`user_id`) | uuid, obavezan, spoljni ključ ka `users` |
+| `rating` | ceo broj, obavezan |
+| `comment` | tekst do 500 znakova, **nije obavezan** |
+| `createdAt` (`created_at`) | datum i vreme, podrazumevano trenutno vreme |
 
-Za novu tabelu generisati i primeniti migraciju. Migracija se pokreće **u kontejneru aplikacije**.
+Generisati i primeniti migraciju.
 
-### Zahtev 4 – Ruta na backend-u i frontend-u (5 poena)
+**Zahtev 5 – GET recenzija (3 poena).** `GET /api/movies/[id]/reviews` (`src/app/api/movies/[id]/reviews/route.ts`) vraća niz recenzija filma, sa poljima `id`, `rating`, `comment`, `author` (ime korisnika koji je ostavio recenziju) i `createdAt`. Najnovije recenzije su prve. Ako film ne postoji, odgovor je **404** sa `{ error: "Film ne postoji" }`.
 
-**Backend** – u `src/app/api/movies/route.ts`:
+**Zahtev 6 – POST recenzije (3 poena).** `POST /api/movies/[id]/reviews` prima `{ rating, comment }`. Provere idu ovim redom:
 
-- `GET /api/movies` vraća sve filmove kao JSON niz, sortiran po naslovu. Svaki element ima polja `id`, `title`, `year` i `genre`, gde je `genre` **ime** žanra.
-- `POST /api/movies` prima `{ title, year, genreId }` i upisuje nov film. Ako je naslov prazan, godina nije ceo broj ili žanr nije zadat, odgovor je **400**. Uspešan upis vraća **201** sa novim filmom.
+1. Ako korisnik nije prijavljen → **401** `{ error: "Niste prijavljeni" }`.
+2. Ako `rating` nije ceo broj od 1 do 5 → **400** `{ error: "Ocena mora biti ceo broj od 1 do 5" }`.
+3. Ako film ne postoji → **404** `{ error: "Film ne postoji" }`.
+4. Inače se recenzija upisuje sa id-jem prijavljenog korisnika → **201** sa novom recenzijom.
 
-**Frontend** – stranica `/filmovi` (`src/app/filmovi/page.tsx`) učitava filmove sa `GET /api/movies` i prikazuje ih. Adresa servera se uzima iz promenljive `API_URL`, a podaci se ne keširaju.
+**Zahtev 7 – Stranica filma (3 poena).** Stranica `/filmovi/[id]` (`src/app/filmovi/[id]/page.tsx`) učitava film sa `GET /api/movies/[id]` i njegove recenzije sa `GET /api/movies/[id]/reviews`. Adresa servera je u `API_URL`, a podaci se ne keširaju.
 
-### Zahtev 5 – Komponenta i props (5 poena)
+- Ako film ne postoji, stranica prikazuje **Film nije pronađen.**
+- Inače prikazuje naslov, žanr i godinu, naslov **Recenzije** i listu recenzija.
+- Ako recenzija nema, prikazuje **Nema recenzija.**
 
-Napraviti komponentu `MovieCard` (`src/components/MovieCard.tsx`) koja prima props `title`, `year` i `genre`. Komponenta prikazuje naslov filma i, ispod njega, red u obliku `<žanr> • <godina>` (npr. `Drama • 1994`).
+**Zahtev 8 – Komponente (3 poena).**
 
-Stranica `/filmovi` prikazuje svaki film ovom komponentom.
+- `RatingStars` (`src/components/RatingStars.tsx`) prima prop `rating` i prikazuje onoliko `★` kolika je ocena, a do 5 dopunjava sa `☆` (npr. za 4: `★★★★☆`).
+- `ReviewItem` (`src/components/ReviewItem.tsx`) prima `author`, `rating` i `comment` i prikazuje ime autora, ocenu preko `RatingStars` i komentar (ako postoji). Stranica filma prikazuje svaku recenziju ovom komponentom.
+- `ReviewForm` (`src/components/ReviewForm.tsx`) je klijentska komponenta. Prima `movieId` i ima izbor ocene (1–5), polje za komentar i dugme **Ostavi recenziju**. Šalje POST iz zahteva 6. Ako odgovor nije uspešan, prikazuje poruku `error`. Ako je uspešan, prazni komentar i osvežava stranicu (`router.refresh()`).
+- Stranica prikazuje `ReviewForm` samo prijavljenom korisniku. Ostalima prikazuje tekst **Prijavite se da biste ostavili recenziju.**
 
-## Pokretanje i podaci za proveru
+### Git (5 poena)
 
-- Aplikacija se pokreće Docker Compose-om iz root-a aplikacije. Posle prvog pokretanja u kontejneru aplikacije izvršiti npm skripte `db:migrate` i `db:seed` – one pripremaju postojeći deo (žanrove). Posle zahteva 3 skripta `db:migrate` se pokreće ponovo.
-- Posle zahteva 4 dodati bar dva filma:
+**Zahtev 9 – Grana i commit-i (2 poena).**
+- Sav rad je na grani `<username>-resenje` (1 poen).
+- Grana ima **bar 3 commit-a** posle grane `simulacija` (1 poen).
 
-```bash
-curl -X POST localhost:3000/api/movies -H "Content-Type: application/json" -d '{"title":"Matrix","year":1999,"genreId":"00000000-0000-0000-0000-000000000d03"}'
-curl -X POST localhost:3000/api/movies -H "Content-Type: application/json" -d '{"title":"Iskupljenje u Šošenku","year":1994,"genreId":"00000000-0000-0000-0000-000000000d01"}'
-```
-
-Id-jevi žanrova: Drama `…0d01`, Komedija `…0d02`, Naučna fantastika `…0d03`, Animirani `…0d04`.
+**Zahtev 10 – Remote i push (3 poena).**
+- Remote `origin` pokazuje na vaš repozitorijum `simulacija-<username>` (1 poen). Profesorov repo može ostati kao drugi remote.
+- Grana `<username>-resenje` je push-ovana, tako da je poslednji commit isti lokalno i na GitHub-u (2 poena).
 
 ## Ocenjivanje
 
-U trenutku provere aplikacija mora da radi u Docker-u: oba kontejnera pokrenuta, baza zdrava. Provera se pokreće iz root-a aplikacije:
+U trenutku provere aplikacija mora da radi u Docker-u. Provera se pokreće iz root-a aplikacije:
 
 ```bash
-chmod +x provera.sh
-sudo ./provera.sh <username>
+chmod +x checkit-sim.sh
+sudo ./checkit-sim.sh <username>
 ```
 
-Skripta za svaki zahtev ispisuje ostvareni deo (`1.00 / 1.00` = svih 5 poena).
+Skripta ispisuje poene po zahtevu i po oblasti (Docker / Next.js / Git) i pravi ZIP sa dokazima.
