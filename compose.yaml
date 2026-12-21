@@ -1,17 +1,5 @@
-name: filmoteka
-
-services:
-  web:
-    build: .
-    image: filmoteka-web
-    container_name: filmoteka-app
-    ports:
-      - "3000:3000"
-    # ZAHTEV 2: env fajl, mreža, volumeni, čekanje na zdravu bazu
-
-  database:
-    image: postgres:17
-    container_name: filmoteka-baza
-    # ZAHTEV 2: env fajl, mreža, volumen za podatke, healthcheck
-
-# ZAHTEV 2: deklaracija mreže i volumena
+# ZAHTEV 2: napisati compose.yaml
+# - ime projekta: <username>-filmoteka
+# - servis web: image <username>-web (pravi se iz Dockerfile-a), kontejner <username>-app, ...
+# - servis database: postgres:17, kontejner <username>-baza, ...
+# (tačni zahtevi su u ZADATAK.md)
